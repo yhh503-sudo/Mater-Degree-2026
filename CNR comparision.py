@@ -72,13 +72,13 @@ class UltrasoundApp(QMainWindow):
         
         # 2. 3가지 ROI 그룹 생성
         self.grp_gen, self.gen_x, self.gen_y, self.gen_w, self.gen_h = self.create_roi_group(
-            "General ROI for Mean, STD, Entropy", (0, 330, 420, 40))
+            "General ROI for Mean, STD, Entropy", (0, 130, 100, 40))
             
         self.grp_cnr, self.cnr_x, self.cnr_y, self.cnr_w, self.cnr_h = self.create_roi_group(
-            "Specific ROI for CNR", (100, 300, 5, 30))
+            "Specific ROI for CNR", (100, 30, 5, 30))
             
         self.grp_noise, self.noise_x, self.noise_y, self.noise_w, self.noise_h = self.create_roi_group(
-            "Specific Noise Floor for CNR", (150, 300, 30, 30))
+            "Specific Noise Floor for CNR", (150, 30, 30, 30))
         
         # 3. 버튼 레이아웃
         btn_layout = QVBoxLayout()
