@@ -162,15 +162,15 @@ class UltrasoundApp(QMainWindow):
         
         # General ROI - Blue
         gx, gy, gw, gh = self.gen_x.value(), self.gen_y.value(), self.gen_w.value(), self.gen_h.value()
-        cv2.rectangle(img_with_box, (gx, gy), (gx + gw, gy + gh), (255, 150, 0), 2)
+        cv2.rectangle(img_with_box, (gx, gy), (gx + gw, gy + gh), (255, 150, 0), 1)
         
         # Specific CNR ROI - Red
         cx, cy, cw, ch = self.cnr_x.value(), self.cnr_y.value(), self.cnr_w.value(), self.cnr_h.value()
-        cv2.rectangle(img_with_box, (cx, cy), (cx + cw, cy + ch), (0, 0, 255), 2)
+        cv2.rectangle(img_with_box, (cx, cy), (cx + cw, cy + ch), (0, 0, 255), 1)
         
         # Specific Noise Floor - Green
         nx, ny, nw, nh = self.noise_x.value(), self.noise_y.value(), self.noise_w.value(), self.noise_h.value()
-        cv2.rectangle(img_with_box, (nx, ny), (nx + nw, ny + nh), (0, 255, 0), 2)
+        cv2.rectangle(img_with_box, (nx, ny), (nx + nw, ny + nh), (0, 255, 0), 1)
 
         self.display_image(img_with_box)
 
