@@ -16,7 +16,7 @@ class UltrasoundApp(QMainWindow):
         self.setWindowTitle("Multi-Image ROI Feature & Histogram Analysis (with CNR)")
         self.setGeometry(50, 50, 1600, 850)
         
-        self.file_paths = []
+        self.file_paths = [] 
         self.cv_img_first = None       
         self.initUI()
 
@@ -162,15 +162,15 @@ class UltrasoundApp(QMainWindow):
         
         # General ROI - Blue
         gx, gy, gw, gh = self.gen_x.value(), self.gen_y.value(), self.gen_w.value(), self.gen_h.value()
-        cv2.rectangle(img_with_box, (gx, gy), (gx + gw, gy + gh), (255, 150, 0), 1)
+        cv2.rectangle(img_with_box, (gx, gy), (gx + gw, gy + gh), (255, 150, 0), 2)
         
         # Specific CNR ROI - Red
         cx, cy, cw, ch = self.cnr_x.value(), self.cnr_y.value(), self.cnr_w.value(), self.cnr_h.value()
-        cv2.rectangle(img_with_box, (cx, cy), (cx + cw, cy + ch), (0, 0, 255), 1)
+        cv2.rectangle(img_with_box, (cx, cy), (cx + cw, cy + ch), (0, 0, 255), 2)
         
         # Specific Noise Floor - Green
         nx, ny, nw, nh = self.noise_x.value(), self.noise_y.value(), self.noise_w.value(), self.noise_h.value()
-        cv2.rectangle(img_with_box, (nx, ny), (nx + nw, ny + nh), (0, 255, 0), 1)
+        cv2.rectangle(img_with_box, (nx, ny), (nx + nw, ny + nh), (0, 255, 0), 2)
 
         self.display_image(img_with_box)
 
@@ -188,15 +188,19 @@ class UltrasoundApp(QMainWindow):
 
     def calculate_cnr(self, cnr_roi, noise_roi):
         mean_cnr = np.mean(cnr_roi)
+        std_cnr = np.std(cnr_roi)
         mean_noise = np.mean(noise_roi)
         std_noise = np.std(noise_roi)
+
+        denom = np.sqrt(std_cnr**2 + std_noise**2)
         
         # Zero division error prevention
-        if std_noise == 0:
-            std_noise = 1e-6
+        if denom == 0:
+            denom = 1e-6
             
-        cnr_val = abs(mean_cnr - mean_noise) / std_noise
+        cnr_val = abs(mean_cnr - mean_noise) / denom
         return cnr_val
+
 
     def run_analysis(self):
         if not self.file_paths:
