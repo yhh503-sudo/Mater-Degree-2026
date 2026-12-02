@@ -4,8 +4,7 @@ import cv2
 import numpy as np
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QPushButton, 
                              QLabel, QFileDialog, QSpinBox, QHBoxLayout, 
-                             QVBoxLayout, QGridLayout)
-from PyQt5.QtWidgets import QMessageBox
+                             QVBoxLayout, QGridLayout, QMessageBox)
 from PyQt5.QtGui import QImage, QPixmap
 from PyQt5.QtCore import Qt
 import matplotlib.pyplot as plt
@@ -15,7 +14,7 @@ class UltrasoundApp(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Multi-Image ROI Feature & Histogram Analysis (with CNR)")
-        self.setGeometry(50, 50, 1600, 800)
+        self.setGeometry(50, 50, 1600, 850)
         
         self.file_paths = []
         self.cv_img_first = None       
@@ -76,10 +75,10 @@ class UltrasoundApp(QMainWindow):
             "General ROI for Mean, STD, Entropy", (0, 330, 420, 40))
             
         self.grp_cnr, self.cnr_x, self.cnr_y, self.cnr_w, self.cnr_h = self.create_roi_group(
-            "Specific ROI for CNR", (0, 0, 420, 420))
+            "Specific ROI for CNR", (100, 300, 5, 30))
             
         self.grp_noise, self.noise_x, self.noise_y, self.noise_w, self.noise_h = self.create_roi_group(
-            "Specific Noise Floor for CNR", (0, 0, 420, 420))
+            "Specific Noise Floor for CNR", (150, 300, 30, 30))
         
         # 3. 버튼 레이아웃
         btn_layout = QVBoxLayout()
@@ -110,7 +109,10 @@ class UltrasoundApp(QMainWindow):
         self.lbl_image.setStyleSheet("border: 1px solid gray;")
         
         right_vbox = QVBoxLayout()
-        self.figure, (self.ax_hist, self.ax_feat) = plt.subplots(2, 1, figsize=(8, 8))
+        # [수정] 3단 그래프 구성: 히스토그램(1) : Features(2) : CNR(2)
+        self.figure, (self.ax_hist, self.ax_feat, self.ax_cnr) = plt.subplots(
+            3, 1, figsize=(8, 9), gridspec_kw={'height_ratios': [1, 2, 2]}
+        )
         self.canvas = FigureCanvas(self.figure)
         right_vbox.addWidget(self.canvas)
 
@@ -206,9 +208,9 @@ class UltrasoundApp(QMainWindow):
         features_list = {
             'Mean': [],
             'STD': [],
-            'CNR': [],
             'Entropy': []
         }
+        cnr_list = []
 
         # UI에서 좌표값 가져오기
         gx, gy, gw, gh = self.gen_x.value(), self.gen_y.value(), self.gen_w.value(), self.gen_h.value()
@@ -217,7 +219,11 @@ class UltrasoundApp(QMainWindow):
 
         for idx, path in enumerate(self.file_paths):
             file_name = os.path.basename(path)
-            labels.append(f"Img_{idx+1}")
+            
+            # 확장자 제거 후 '_f' 앞부분만 Label로 추출
+            base_name = os.path.splitext(file_name)[0]
+            label_name = base_name.split('_f')[0]
+            labels.append(label_name)
 
             img_array = np.fromfile(path, np.uint8)
             cv_img = cv2.imdecode(img_array, cv2.IMREAD_GRAYSCALE)
@@ -238,14 +244,16 @@ class UltrasoundApp(QMainWindow):
             features_list['STD'].append(std_val)
             features_list['Entropy'].append(entropy_val)
             
-            # 3. CNR 연산
+            # 3. CNR 연산 (별도 리스트에 저장)
             cnr_val = self.calculate_cnr(cnr_roi, noise_roi)
-            features_list['CNR'].append(cnr_val)
+            cnr_list.append(cnr_val)
 
         # --- 그래프 서식 설정 및 그리기 ---
         self.ax_hist.clear()
         self.ax_feat.clear()
+        self.ax_cnr.clear()
 
+        # 1) 히스토그램 그래프
         colors = plt.cm.jet(np.linspace(0, 1, len(hist_list)))
         for i, (fname, hist) in enumerate(hist_list):
             self.ax_hist.plot(hist, color=colors[i], alpha=0.7, label=labels[i])
@@ -254,38 +262,43 @@ class UltrasoundApp(QMainWindow):
         self.ax_hist.set_xlabel("Pixel Intensity")
         self.ax_hist.set_ylabel("Pixel Count")
         self.ax_hist.set_xlim([0, 256])
-        if len(hist_list) <= 10:
-            self.ax_hist.legend(loc='upper right', fontsize='small')
-
-        # ---------------------------------------------------------
-        # (기존) x_indices = range(len(labels)) 부터 아래 영역을 통째로 교체
-        # ---------------------------------------------------------
         
-        # 흑백 인쇄 시 구분을 위한 지표별 마커 모양 정의
+        self.ax_hist.legend(
+            loc='upper right',
+            ncol=5,               # 한 줄에 최대 5개씩 배치 (10개면 자동으로 2줄)
+            fontsize='x-small',   # 글자 크기를 약간 줄여 내부 공간 확보
+            columnspacing=0.8,    # 열 사이 간격 축소
+            handlelength=1.2      # 범례 선 길이 축소
+        )
+
+        # 2) Features 그래프 (Mean, STD, Entropy)
         marker_dict = {
             'Mean': 'o',      # 동그라미
             'STD': '^',       # 세모 (위)
-            'CNR': 'v',       # 역세모 (아래)
             'Entropy': '*'    # 별표
         }
 
         x_indices = range(len(labels))
         for feat_name, values in features_list.items():
-            # 딕셔너리에서 지표에 맞는 마커 모양을 가져옴
-            marker_style = marker_dict.get(feat_name, 'o') 
-            #'o'의 역할: 뒤에 붙은 'o'는 만약 딕셔너리에 정의되지 않은 알 수 없는 지표 이름이 들어왔을 때 
-            # 프로그램이 에러(KeyError)를 내며 멈추는 것을 방지하기 위해, "key가 없으면 기본값으로 동그라미('o')를 써라"라고 지정해 둔 예비값(Default)
-            
-            # marker 파라미터 적용 및 가시성을 위해 markersize 추가
-            self.ax_feat.plot(x_indices, values, marker = marker_style, markersize = 8, label = feat_name)
+            marker_style = marker_dict.get(feat_name, 'o')
+            self.ax_feat.plot(x_indices, values, marker=marker_style, markersize=8, label=feat_name)
 
-        self.ax_feat.set_title("Features per B-Scan Image")
-        self.ax_feat.set_xlabel("B-Scan Image Index")
+        self.ax_feat.set_title("Features per Image (Mean, STD, Entropy)")
         self.ax_feat.set_ylabel("Feature Value")
         self.ax_feat.set_xticks(x_indices)
         self.ax_feat.set_xticklabels(labels, rotation=45, ha='right')
         self.ax_feat.grid(True, linestyle='--', alpha=0.5)
         self.ax_feat.legend(loc='upper right', fontsize='small')
+
+        # 3) CNR 별도 그래프
+        self.ax_cnr.plot(x_indices, cnr_list, color='tab:green', marker='v', markersize=8, label='CNR')
+        self.ax_cnr.set_title("CNR per Image")
+        self.ax_cnr.set_xlabel("B-Scan Image Label")
+        self.ax_cnr.set_ylabel("CNR Value")
+        self.ax_cnr.set_xticks(x_indices)
+        self.ax_cnr.set_xticklabels(labels, rotation=45, ha='right')
+        self.ax_cnr.grid(True, linestyle='--', alpha=0.5)
+        self.ax_cnr.legend(loc='upper right', fontsize='small')
 
         self.figure.tight_layout()
         self.canvas.draw()
