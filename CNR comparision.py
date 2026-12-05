@@ -72,7 +72,7 @@ class UltrasoundApp(QMainWindow):
         
         # 2. 3가지 ROI 그룹 생성
         self.grp_gen, self.gen_x, self.gen_y, self.gen_w, self.gen_h = self.create_roi_group(
-            "General ROI for Mean, STD, Entropy", (0, 130, 100, 40))
+            "General ROI for Mean, STD", (0, 130, 100, 40))
             
         self.grp_cnr, self.cnr_x, self.cnr_y, self.cnr_w, self.cnr_h = self.create_roi_group(
             "Specific ROI for CNR", (100, 30, 5, 30))
@@ -179,12 +179,7 @@ class UltrasoundApp(QMainWindow):
         mean_val = np.mean(flat_roi)
         std_val = np.std(flat_roi)
         
-        hist, _ = np.histogram(flat_roi, bins=256, range=(0, 256))
-        hist_norm = hist / hist.sum()
-        hist_norm = hist_norm[hist_norm > 0]
-        entropy_val = -np.sum(hist_norm * np.log2(hist_norm))
-        
-        return mean_val, std_val, entropy_val
+        return mean_val, std_val
 
     def calculate_cnr(self, cnr_roi, noise_roi):
         mean_cnr = np.mean(cnr_roi)
@@ -211,8 +206,7 @@ class UltrasoundApp(QMainWindow):
         hist_list = []
         features_list = {
             'Mean': [],
-            'STD': [],
-            'Entropy': []
+            'STD': []
         }
         cnr_list = []
 
@@ -242,11 +236,10 @@ class UltrasoundApp(QMainWindow):
             hist = cv2.calcHist([gen_roi], [0], None, [256], [0, 256]).ravel()
             hist_list.append((file_name, hist))
 
-            # 2. Features 연산 (Mean, STD, Entropy)
-            mean_val, std_val, entropy_val = self.calculate_general_features(gen_roi)
+            # 2. Features 연산 (Mean, STD)
+            mean_val, std_val = self.calculate_general_features(gen_roi)
             features_list['Mean'].append(mean_val)
             features_list['STD'].append(std_val)
-            features_list['Entropy'].append(entropy_val)
             
             # 3. CNR 연산 (별도 리스트에 저장)
             cnr_val = self.calculate_cnr(cnr_roi, noise_roi)
@@ -275,11 +268,10 @@ class UltrasoundApp(QMainWindow):
             handlelength=1.2      # 범례 선 길이 축소
         )
 
-        # 2) Features 그래프 (Mean, STD, Entropy)
+        # 2) Features 그래프 (Mean, STD)
         marker_dict = {
             'Mean': 'o',      # 동그라미
             'STD': '^',       # 세모 (위)
-            'Entropy': '*'    # 별표
         }
 
         x_indices = range(len(labels))
@@ -287,7 +279,7 @@ class UltrasoundApp(QMainWindow):
             marker_style = marker_dict.get(feat_name, 'o')
             self.ax_feat.plot(x_indices, values, marker=marker_style, markersize=8, label=feat_name)
 
-        self.ax_feat.set_title("Features per Image (Mean, STD, Entropy)")
+        self.ax_feat.set_title("Features per Image (Mean, STD)")
         self.ax_feat.set_ylabel("Feature Value")
         self.ax_feat.set_xticks(x_indices)
         self.ax_feat.set_xticklabels(labels, rotation=45, ha='right')
